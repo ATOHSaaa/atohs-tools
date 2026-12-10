@@ -1,8 +1,7 @@
 {
   "name": "atohs-tools",
   "version": "1.0.0",
-  "description": "ブラウザ完結の小さな Web ツール集（ポータル）。公開想定: [tools.atohs.me](https://tools.atohs.me/)",
-  "main": "index.js",
+  "description": "Browser-only web tools (atohs-tools). https://tools.atohs.me/",
   "type": "module",
   "scripts": {
     "ginga:phrases": "node scripts/build-ginga-phrases.mjs scripts/shino-tweets.json",
@@ -24,5 +23,5 @@
   "bugs": {
     "url": "https://github.com/ATOHSaaa/atohs-tools/issues"
   },
-  "homepage": "https://github.com/ATOHSaaa/atohs-tools#readme"
+  "homepage": "https://tools.atohs.me/"
 }
