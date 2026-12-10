@@ -1,45 +1,71 @@
-# atohs-tools
+# tools.atohs.me（atohs-tools）
 
-ブラウザ完結の小さな Web ツール集（ポータル）。公開想定: [tools.atohs.me](https://tools.atohs.me/)
+日常で「ちょっと欲しい」と思った処理を、**ブラウザだけで済ませる**ための小さな Web ツールのポータルです。フロントエンドのみの静的サイトとして配信しています。
 
-## ローカルで見る
+## 公開URL
 
-静的ファイルのため、任意の HTTP サーバーでルートを配信してください（`/assets/...` の絶対パスを使っています）。
+- **本番**: [https://tools.atohs.me/](https://tools.atohs.me/)
+- **ソース**: [https://github.com/ATOHSaaa/atohs-tools](https://github.com/ATOHSaaa/atohs-tools)
+
+トップページ（`index.html`）から各ツールへ遷移できます。サイトの方針や運営については [について](https://tools.atohs.me/about.html)、データの扱いは [プライバシーポリシー](https://tools.atohs.me/privacy.html) を参照してください。
+
+## 主な機能
+
+トップに掲載されているツール（2026年時点）:
+
+| ツール | パス | 概要 |
+|--------|------|------|
+| Font Simulator | `/font-simulator/` | Google Fonts の一覧プレビュー（ウェイト・行間・字間など） |
+| CSS Text Playground | `/css-text-playground/` | `font-size` など、テキスト・フォント用 CSS プロパティを1つずつ試す |
+| Web組版 Simulator | `/kumihan-simulator/` | 行送り・禁則・縦横組など、CSS 組版をスライダーで試す |
+| BMI計算ツール | `/bmi/` | 身長と体重から体格指数（BMI）を算出 |
+| 短歌生成ツール「銀河」 | `/ginga/` | 五七調の短歌をブラウザ内で自動生成 |
+| 文豪神経衰弱 | `/bungo-memory/` | 肖像と代表作をペアにする神経衰弱（1〜4人） |
+
+共通 UI として、ライト／ダークテーマの切り替え（`localStorage`）があります。
+
+## 使い方
+
+1. [https://tools.atohs.me/](https://tools.atohs.me/) を開く
+2. 一覧から使いたいツールを選ぶ
+3. 各ページの操作に従って利用する（入力内容は原則ブラウザ内のみで処理され、運営者のサーバーへ送信されません）
+
+**Font Simulator** 利用時は、プレビュー用に Google Fonts（`fonts.googleapis.com` / `fonts.gstatic.com`）や [Fontsource API](https://fontsource.org/) へブラウザから接続します。サイト全体では Google Analytics 4 によりアクセス解析を行っています。詳細はプライバシーポリシーを参照してください。
+
+## ローカルでの動かし方
+
+静的ファイルのため、リポジトリのルートを HTTP で配信します。パスが `/assets/...` のように絶対指定のため、**ファイルを直接 `file://` で開くのではなく**ローカルサーバーを使ってください。
 
 ```sh
-cd /path/to/atohs-tools
+git clone https://github.com/ATOHSaaa/atohs-tools.git
+cd atohs-tools
 python3 -m http.server 8080
 ```
 
-ブラウザで `http://localhost:8080/` を開きます。
+ブラウザで [http://localhost:8080/](http://localhost:8080/) を開きます。
 
-## GitHub Pages
+### 短歌生成「銀河」のデータ生成（任意）
 
-1. リポジトリ `atohs/atohs-tools` を GitHub に作成し、`main` を push
-2. **Settings → Pages → Build and deployment**
-   - Source: **Deploy from a branch**
-   - Branch: `main` / **`/ (root)`**
-3. カスタムドメイン: **Settings → Pages → Custom domain** に `tools.atohs.me` を設定（リポジトリ直下の `CNAME` と整合）
-4. DNS（例）: `tools` の CNAME を `<user>.github.io` へ向ける
+「銀河」のフレーズデータを更新・再生成する場合のみ、Node.js と `npm` が必要です。
 
-## 構成
-
-```
-index.html      … トップ
-font-simulator/ … Google Fonts プレビュー（ウェイト・行間・字間など）
-kumihan-simulator/ … Web組版の CSS プレビュー（禁則・段組・縦組など）
-shakai-futekigo/ … 社会不適合タイプ診断（4軸・16タイプ・16問）
-bungo-memory/ … 文豪神経衰弱（肖像と代表作のペア）
-bungou-memory/ … 上記へのリダイレクト
-about.html      … サイト説明
-privacy.html    … プライバシー
-404.html        … GitHub Pages 用
-assets/css/     … 共通スタイル
-assets/js/      … テーマ切替など
+```sh
+npm install
+npm run ginga:phrases      # scripts/shino-tweets.json からフレーズを構築
+npm run ginga:morph-filter
+npm run ginga:roles
+npm run ginga:chunks
 ```
 
-## ツールを足すとき
+## 使っている技術
 
-1. 例: `text-tidy/index.html` を追加
-2. トップの `tool-grid` にリンク付きカードを追加（`badge` を外す）
-3. そのツールページで「データの保存先」「外部通信の有無」を明記
+- **配信**: GitHub Pages 想定（リポジトリ直下の `CNAME`、`404.html`、`.nojekyll`）
+- **フロント**: HTML、CSS、JavaScript（ES modules）
+- **解析**: Google Analytics 4（計測 ID は各 HTML から読み込み）
+- **開発用**: Node.js スクリプト（`scripts/*.mjs`）、形態素解析に [kuromoji](https://www.npmjs.com/package/kuromoji)（`package.json` の devDependency）
+
+## 作者
+
+**伊藤祥太（あとーす）**
+
+- Web: [https://atohs.me/](https://atohs.me/)
+- X: [@atohsaaa](https://x.com/atohsaaa)
