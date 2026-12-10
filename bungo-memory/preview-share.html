@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>文豪神経衰弱 — 共有画像プレビュー</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        background: #2a2a35;
+        padding: 1rem;
+      }
+      img {
+        display: block;
+        max-width: min(100%, 1200px);
+        height: auto;
+        border-radius: 4px;
+        box-shadow: 0 8px 32px #00000055;
+      }
+    </style>
+  </head>
+  <body>
+    <img id="preview" width="1200" height="675" alt="共有画像プレビュー" />
+    <script type="module">
+      import { buildSoloShareImageBlob } from "/assets/js/bungou-memory/share-image.js";
+      import { AUTHORS } from "/assets/js/bungou-memory/data.js";
+
+      const blob = await buildSoloShareImageBlob({
+        authors: AUTHORS.slice(0, 6),
+        difficultyLabel: "かんたん",
+        moves: 12,
+        timeText: "0:20",
+      });
+      document.getElementById("preview").src = URL.createObjectURL(blob);
+    </script>
+  </body>
+</html>

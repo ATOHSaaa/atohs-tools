@@ -1,4 +1,4 @@
-import { TYPES, QUESTIONS, QUIZ_META } from "./data.js";
+import { TYPES, QUESTIONS, QUIZ_META, AXES } from "./data.js";
 
 const STORAGE_KEY = "atohs-shakai-futekigo-last";
 
@@ -7,33 +7,62 @@ let phase = "intro";
 /** @type {number} */
 let index = 0;
 /** @type {Record<string, number>} */
-let scores = Object.fromEntries(TYPES.map((t) => [t.id, 0]));
+let poleScores = emptyPoleScores();
 
 const $root = document.getElementById("quiz-app");
 
-function emptyScores() {
-  return Object.fromEntries(TYPES.map((t) => [t.id, 0]));
+function emptyPoleScores() {
+  /** @type {Record<string, number>} */
+  const scores = {};
+  for (const axis of AXES) {
+    for (const pole of axis.poles) {
+      scores[pole.letter] = 0;
+    }
+  }
+  return scores;
 }
 
 function typeById(id) {
   return TYPES.find((t) => t.id === id);
 }
 
-function rankedTypes() {
-  return [...TYPES]
-    .map((t) => ({ type: t, score: scores[t.id] ?? 0 }))
-    .sort((a, b) => b.score - a.score);
+function resolveTypeCode(scores = poleScores) {
+  return AXES.map((axis) => {
+    const [a, b] = axis.poles;
+    const sa = scores[a.letter] ?? 0;
+    const sb = scores[b.letter] ?? 0;
+    if (sa >= sb) return a.letter;
+    return b.letter;
+  })
+    .join("")
+    .toLowerCase();
 }
 
 function pickResult() {
-  const ranked = rankedTypes();
-  const top = ranked[0];
-  const runner = ranked[1];
-  const close =
-    runner && top.score > 0 && runner.score >= top.score - 2 && runner.score !== top.score
-      ? runner.type
-      : null;
-  return { primary: top.type, secondary: close, ranked };
+  const code = resolveTypeCode();
+  const primary = typeById(code);
+  if (!primary) {
+    return { primary: TYPES[0], code, axisRows: axisBreakdown() };
+  }
+
+  const axisRows = axisBreakdown();
+  const marginal = axisRows.find((row) => row.margin <= 1 && row.total > 0);
+  return { primary, secondaryPole: marginal ?? null, code, axisRows };
+}
+
+function axisBreakdown(scores = poleScores) {
+  return AXES.map((axis) => {
+    const [a, b] = axis.poles;
+    const sa = scores[a.letter] ?? 0;
+    const sb = scores[b.letter] ?? 0;
+    const total = sa + sb;
+    const winner = sa >= sb ? a : b;
+    const loser = sa >= sb ? b : a;
+    const winScore = sa >= sb ? sa : sb;
+    const margin = Math.abs(sa - sb);
+    const pct = total > 0 ? Math.round((winScore / total) * 100) : 50;
+    return { axis, winner, loser, sa, sb, total, margin, pct };
+  });
 }
 
 function setPhase(next) {
@@ -53,21 +82,21 @@ function saveResult(primaryId) {
 }
 
 function resetQuiz() {
-  scores = emptyScores();
+  poleScores = emptyPoleScores();
   index = 0;
   setPhase("intro");
 }
 
 function startQuiz() {
   sharedLinkView = false;
-  scores = emptyScores();
+  poleScores = emptyPoleScores();
   index = 0;
   setPhase("quiz");
 }
 
 function answer(choice) {
-  for (const [typeId, weight] of Object.entries(choice.scores)) {
-    scores[typeId] = (scores[typeId] ?? 0) + weight;
+  for (const [letter, weight] of Object.entries(choice.scores)) {
+    poleScores[letter] = (poleScores[letter] ?? 0) + weight;
   }
   if (index < QUESTIONS.length - 1) {
     index += 1;
@@ -82,18 +111,20 @@ function answer(choice) {
   }
 }
 
-function shareText(primary, secondary) {
+function shareText(primary, code, secondaryPole) {
   const lines = [
     `【${QUIZ_META.title}】`,
-    `結果: ${primary.name} — ${primary.tagline}`,
-    secondary ? `サブ傾向: ${secondary.name}` : null,
+    `結果: ${primary.name}（${code.toUpperCase()}）— ${primary.tagline}`,
+    secondaryPole
+      ? `ギリギリの軸: ${secondaryPole.axis.label}（${secondaryPole.loser.name}寄り）`
+      : null,
     `${QUIZ_META.shareBaseUrl}#${primary.id}`,
   ].filter(Boolean);
   return lines.join("\n");
 }
 
-async function copyShare(primary, secondary) {
-  const text = shareText(primary, secondary);
+async function copyShare(primary, code, secondaryPole) {
+  const text = shareText(primary, code, secondaryPole);
   try {
     await navigator.clipboard.writeText(text);
     return true;
@@ -107,9 +138,16 @@ function renderIntro() {
     <div class="diag-panel">
       <h1 class="diag-title">${QUIZ_META.title}</h1>
       <p class="diag-lead">
-        ${QUESTIONS.length}問・所要 ${Math.ceil(QUESTIONS.length * 0.4)}〜${Math.ceil(QUESTIONS.length * 0.6)} 分。
+        4つの軸・16タイプ・${QUESTIONS.length}問（各軸4問）。
+        所要 ${Math.ceil(QUESTIONS.length * 0.4)}〜${Math.ceil(QUESTIONS.length * 0.6)} 分。
         答えは端末内だけで集計し、サーバーには送りません。
       </p>
+      <ul class="diag-axes-intro" aria-label="4つの軸">
+        ${AXES.map(
+          (axis) =>
+            `<li><strong>${axis.label}</strong> — ${axis.poles.map((p) => p.name).join(" / ")}</li>`
+        ).join("")}
+      </ul>
       <p class="diag-note">${QUIZ_META.disclaimer}</p>
       <button type="button" class="button diag-primary" data-action="start">診断をはじめる</button>
     </div>
@@ -119,6 +157,8 @@ function renderIntro() {
 function renderQuiz() {
   const q = QUESTIONS[index];
   const progress = ((index + 1) / QUESTIONS.length) * 100;
+  const axis = AXES.find((a) => a.id === q.axisId);
+  const axisHint = axis ? `<p class="diag-axis-hint">${axis.label}の質問</p>` : "";
   return `
     <div class="diag-panel">
       <div class="diag-progress" aria-hidden="true">
@@ -127,6 +167,7 @@ function renderQuiz() {
           <div class="diag-progress__bar" style="width:${progress.toFixed(1)}%"></div>
         </div>
       </div>
+      ${axisHint}
       <fieldset class="diag-question">
         <legend class="diag-question__text">${q.text}</legend>
         <ul class="diag-choices">
@@ -148,27 +189,28 @@ function renderQuiz() {
 }
 
 function renderResult() {
-  const { primary, secondary, ranked } = pickResult();
-  const sub = secondary;
-  const bars = ranked
-    .slice(0, 4)
-    .map(({ type, score }) => {
-      const max = ranked[0].score || 1;
-      const pct = Math.round((score / max) * 100);
-      return `
+  const { primary, secondaryPole, code, axisRows } = pickResult();
+  const bars = axisRows
+    .map(
+      ({ axis, winner, loser, pct, sa, sb }) => `
         <li class="diag-meter">
-          <span class="diag-meter__name">${type.name}</span>
+          <span class="diag-meter__name">${axis.label}: ${winner.name}</span>
           <span class="diag-meter__track" aria-hidden="true"><span style="width:${pct}%"></span></span>
-          <span class="diag-meter__score">${score}</span>
-        </li>`;
-    })
+          <span class="diag-meter__score" title="${winner.letter} ${sa} / ${loser.letter} ${sb}">${winner.letter}${pct}%</span>
+        </li>`
+    )
     .join("");
 
   return `
     <div class="diag-result">
+      <p class="diag-result__code" aria-label="タイプコード">${code.toUpperCase()}</p>
       <h1 class="diag-result__name">${primary.name}</h1>
       <p class="diag-result__tagline">${primary.tagline}</p>
-      ${sub ? `<p class="diag-result__sub">サブ傾向: <strong>${sub.name}</strong></p>` : ""}
+      ${
+        secondaryPole && !sharedLinkView
+          ? `<p class="diag-result__sub">ギリギリの軸: <strong>${secondaryPole.axis.label}</strong>（${secondaryPole.loser.name}寄り ${secondaryPole.margin}pt差）</p>`
+          : ""
+      }
       ${
         sharedLinkView
           ? `<p class="diag-note">共有リンクのタイプです。自分で診断するには「もう一度」を押してください。</p>`
@@ -188,7 +230,7 @@ function renderResult() {
         sharedLinkView
           ? ""
           : `<section class="diag-block" aria-labelledby="meter-h">
-        <h2 id="meter-h">スコア内訳（上位）</h2>
+        <h2 id="meter-h">4軸の内訳</h2>
         <ul class="diag-meters">${bars}</ul>
       </section>`
       }
@@ -228,8 +270,8 @@ function bindEvents() {
 
   const copyBtn = $root.querySelector('[data-action="copy"]');
   copyBtn?.addEventListener("click", async () => {
-    const { primary, secondary } = pickResult();
-    const ok = await copyShare(primary, secondary);
+    const { primary, code, secondaryPole } = pickResult();
+    const ok = await copyShare(primary, code, secondaryPole);
     const status = document.getElementById("copy-status");
     if (status) {
       status.textContent = ok ? "コピーしました。" : "コピーに失敗しました。手動で選択してください。";
@@ -250,13 +292,15 @@ function bindEvents() {
 let sharedLinkView = false;
 
 function tryHashBootstrap() {
-  const hash = location.hash.replace(/^#/, "");
+  const hash = location.hash.replace(/^#/, "").toLowerCase();
   if (!hash) return;
   const type = typeById(hash);
   if (!type) return;
   sharedLinkView = true;
-  scores = emptyScores();
-  scores[hash] = 1;
+  poleScores = emptyPoleScores();
+  for (const ch of type.code.split("")) {
+    poleScores[ch] = (poleScores[ch] ?? 0) + 4;
+  }
   phase = "result";
 }
 

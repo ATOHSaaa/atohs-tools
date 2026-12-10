@@ -978,6 +978,31 @@ h2.section-heading {
   font-weight: 700;
 }
 
+.diag-axes-intro {
+  margin: 1.25rem 0;
+  padding-left: 1.25rem;
+  font-size: 0.92em;
+  line-height: 1.65;
+  color: var(--color-text-muted);
+}
+
+.diag-axis-hint {
+  margin: 0 0 0.75rem;
+  font-size: 0.82em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+}
+
+.diag-result__code {
+  margin: 0 0 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--color-text-muted);
+}
+
 .tool-footnote {
   margin-top: 48px;
   padding-top: 24px;
@@ -2848,11 +2873,24 @@ h2.section-heading {
   }
 }
 
+.bungo-win__eyebrow {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
 .bungo-win__title {
   margin: 0;
   font-size: 1.35rem;
   font-weight: 800;
   letter-spacing: 0.04em;
+}
+
+.bungo-win__eyebrow + .bungo-win__title {
+  margin-top: 0.2rem;
 }
 
 .bungo-dialog__lead {
@@ -2865,6 +2903,13 @@ h2.section-heading {
 .bungo-win__score {
   margin: 0.45rem 0 0;
   font-variant-numeric: tabular-nums;
+}
+
+.bungo-share-status {
+  margin: 0.75rem 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  line-height: 1.45;
 }
 
 .bungo-recap {

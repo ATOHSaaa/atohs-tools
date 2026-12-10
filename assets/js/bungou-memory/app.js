@@ -1,9 +1,11 @@
 import { AUTHORS, DIFFICULTIES } from "./data.js";
+import { buildSoloShareImageBlob } from "./share-image.js";
 
 const SESSION_KEY = "atohs-bungo-memory-session";
 const SESSION_VERSION = 2;
 const FLIP_BACK_MS = 780;
 const PLAYER_COUNTS = [1, 2, 3, 4];
+const SHARE_BASE_URL = "https://tools.atohs.me/bungo-memory/";
 
 const $root = document.getElementById("bungo-app");
 const $main = document.getElementById("main");
@@ -94,6 +96,94 @@ function formatTime(ms) {
   const minutes = Math.floor(total / 60);
   const seconds = total % 60;
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
+
+function difficultyLabel() {
+  return DIFFICULTIES.find((item) => item.id === difficulty)?.label ?? "";
+}
+
+function soloShareTweetText() {
+  return [
+    "【文豪神経衰弱】ひとりプレイ クリア🎉",
+    `${difficultyLabel()} · ${moves}手 · ${formatTime(elapsedMs)}`,
+  ].join("\n");
+}
+
+function soloXShareHref() {
+  const params = new URLSearchParams({
+    text: soloShareTweetText(),
+    url: SHARE_BASE_URL,
+  });
+  return `https://x.com/intent/tweet?${params.toString()}`;
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.rel = "noopener";
+  document.body.append(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+function setShareStatus(message) {
+  const el = $root?.querySelector("[data-bungo-share-status]");
+  if (el) el.textContent = message;
+}
+
+async function shareSoloWithImage(button) {
+  if (!button || button.disabled) return;
+  button.disabled = true;
+  setShareStatus("");
+
+  try {
+    const blob = await buildSoloShareImageBlob({
+      authors: selectedAuthors(difficulty),
+      difficultyLabel: difficultyLabel(),
+      moves,
+      timeText: formatTime(elapsedMs),
+    });
+    const file = new File([blob], "bungo-memory-result.png", { type: "image/png" });
+    const shareText = `${soloShareTweetText()}\n${SHARE_BASE_URL}`;
+
+    if (navigator.share) {
+      const withFiles = { text: shareText, files: [file] };
+      if (navigator.canShare?.(withFiles)) {
+        await navigator.share(withFiles);
+        setShareStatus("共有しました。");
+        return;
+      }
+      const textOnly = { text: shareText, url: SHARE_BASE_URL };
+      if (navigator.canShare?.(textOnly)) {
+        await navigator.share(textOnly);
+        downloadBlob(blob, "bungo-memory-result.png");
+        setShareStatus("テキストを共有し、画像を保存しました。画像を添付して投稿できます。");
+        return;
+      }
+    }
+
+    if (navigator.clipboard?.write && typeof ClipboardItem !== "undefined") {
+      try {
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+        window.open(soloXShareHref(), "_blank", "noopener,noreferrer");
+        setShareStatus("画像をコピーしました。Xの投稿画面で貼り付けてください。");
+        return;
+      } catch {
+        /* fall through */
+      }
+    }
+
+    downloadBlob(blob, "bungo-memory-result.png");
+    window.open(soloXShareHref(), "_blank", "noopener,noreferrer");
+    setShareStatus("画像を保存しました。Xの投稿画面でファイルを添付してください。");
+  } catch {
+    window.open(soloXShareHref(), "_blank", "noopener,noreferrer");
+  } finally {
+    button.disabled = false;
+  }
 }
 
 function authorForCardUid(uid) {
@@ -535,9 +625,9 @@ function playShellHtml() {
       <div class="bungo-toolbar">
         <p class="bungo-stats" aria-live="polite">
           <span data-bungo-stat="moves"></span>
-          <span class="bungo-stats__sep" aria-hidden="true">/</span>
+          <span class="bungo-stats__sep" aria-hidden="true">・</span>
           <span data-bungo-stat="time"></span>
-          <span class="bungo-stats__sep" aria-hidden="true">/</span>
+          <span class="bungo-stats__sep" aria-hidden="true">・</span>
           <span data-bungo-stat="pairs"></span>
         </p>
         <div class="bungo-toolbar__actions">
@@ -674,15 +764,24 @@ function winHtml() {
   }
 
   return `
-    <h2 id="bungo-win-title" class="bungo-win__title">揃いました</h2>
+    <p class="bungo-win__eyebrow">リザルト</p>
+    <h2 id="bungo-win-title" class="bungo-win__title">クリア🎉</h2>
     <p class="bungo-win__score">
       ${escapeHtml(diffLabel)} · ${moves}手 · ${formatTime(elapsedMs)}
     </p>
     <ul class="bungo-recap">${recap}</ul>
     <p class="bungo-win__actions">
-      <button type="button" class="button" data-bungo-again>もう一度</button>
-      <button type="button" class="button button--secondary" data-bungo-home>難易度を変える</button>
+      <button type="button" class="button" data-bungo-share-image>画像付きでXにシェア</button>
+      <a
+        class="button"
+        href="${soloXShareHref()}"
+        target="_blank"
+        rel="noopener noreferrer"
+      >Xでシェア</a>
+      <button type="button" class="button button--ghost" data-bungo-again>もう一度</button>
+      <button type="button" class="button button--ghost" data-bungo-home>難易度を変える</button>
     </p>
+    <p class="bungo-share-status" data-bungo-share-status role="status" aria-live="polite"></p>
   `;
 }
 
@@ -987,6 +1086,12 @@ function bindPlay() {
     button.addEventListener("click", goIntro);
   });
   $root.querySelector('[data-bungo-dialog="win"]')?.addEventListener("click", (event) => {
+    const shareBtn = event.target.closest("[data-bungo-share-image]");
+    if (shareBtn) {
+      event.preventDefault();
+      shareSoloWithImage(/** @type {HTMLButtonElement} */ (shareBtn));
+      return;
+    }
     if (event.target.closest("[data-bungo-again]")) startGame();
     if (event.target.closest("[data-bungo-home]")) goIntro();
   });
