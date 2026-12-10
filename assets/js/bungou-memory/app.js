@@ -639,6 +639,12 @@ function playShellHtml() {
       <div class="bungo-board" data-pairs="${pairTotal()}" role="group" aria-label="カード"></div>
     </div>
     <dialog class="bungo-win bungo-win--result" data-bungo-dialog="win" aria-labelledby="bungo-win-title">
+      <button
+        type="button"
+        class="bungo-win__close"
+        data-bungo-win-close
+        aria-label="リザルトを閉じる"
+      >✗</button>
       <div class="bungo-win__inner"></div>
     </dialog>
     <dialog class="bungo-win bungo-win--confirm" data-bungo-dialog="restart" aria-labelledby="bungo-restart-title">
@@ -1085,7 +1091,19 @@ function bindPlay() {
   $root.querySelectorAll("[data-bungo-home]").forEach((button) => {
     button.addEventListener("click", goIntro);
   });
-  $root.querySelector('[data-bungo-dialog="win"]')?.addEventListener("click", (event) => {
+  const winDialog = $root.querySelector('[data-bungo-dialog="win"]');
+  winDialog?.addEventListener("cancel", (event) => {
+    event.preventDefault();
+  });
+  winDialog?.addEventListener("click", (event) => {
+    if (event.target === winDialog) {
+      event.preventDefault();
+      return;
+    }
+    if (event.target.closest("[data-bungo-win-close]")) {
+      goIntro();
+      return;
+    }
     const shareBtn = event.target.closest("[data-bungo-share-image]");
     if (shareBtn) {
       event.preventDefault();
